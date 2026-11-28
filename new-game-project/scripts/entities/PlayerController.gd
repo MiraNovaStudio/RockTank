@@ -3,12 +3,25 @@ extends Node2D
 const MOVE_DURATION := 0.12
 const BUMP_OUT_DURATION := 0.06
 const BUMP_BACK_DURATION := 0.08
+const SHOT_COOLDOWN := 0.4
+const BARREL_OFFSET := 18.0
+const SHELL_SCENE := preload("res://scenes/shell.tscn")
+
+signal died
+signal armor_changed(current: int, maximum: int)
+
+const MAX_ARMOR := 10
 
 @export var grid_cell := Vector2i(10, 7)
+
+var armor := MAX_ARMOR
 
 var _tween: Tween
 var _pending_item: Node2D
 var _repeat_direction := Vector2i.ZERO
+var _facing := Vector2i.UP
+var _dead := false
+var _shot_cooldown := 0.0
 
 @onready var _sprite: Sprite2D = $Sprite2D
 @onready var _ray: RayCast2D = $RayCast2D
@@ -16,6 +29,7 @@ var _repeat_direction := Vector2i.ZERO
 
 func _ready() -> void:
 	_bind_wasd()
+	_bind_shoot()
 	_ray.collision_mask = 1
 	_ray.collide_with_areas = false
 	_ray.collide_with_bodies = true
@@ -27,8 +41,45 @@ func get_attack_power() -> int:
 	return 1
 
 
+func is_dead() -> bool:
+	return _dead
+
+
+func die() -> void:
+	if _dead:
+		return
+	_dead = true
+	died.emit()
+
+
+func take_hit() -> void:
+	if _dead or armor <= 0:
+		return
+	armor -= 1
+	armor_changed.emit(armor, MAX_ARMOR)
+	if armor <= 0:
+		die()
+
+
+func refill_armor() -> void:
+	if _dead:
+		return
+	armor = MAX_ARMOR
+	armor_changed.emit(armor, MAX_ARMOR)
+
+
+func try_shoot() -> void:
+	if _dead or get_tree().paused or _shot_cooldown > 0.0 or _facing == Vector2i.ZERO:
+		return
+	_shot_cooldown = SHOT_COOLDOWN
+	var shell := SHELL_SCENE.instantiate() as Node2D
+	get_parent().add_child(shell)
+	shell.global_position = global_position + Vector2(_facing) * BARREL_OFFSET
+	shell.call("launch", Vector2(_facing))
+
+
 func try_step(direction: Vector2i) -> void:
-	if _is_moving() or direction == Vector2i.ZERO:
+	if _dead or get_tree().paused or _is_moving() or direction == Vector2i.ZERO:
 		return
 	_repeat_direction = direction
 	_face(direction)
@@ -37,6 +88,10 @@ func try_step(direction: Vector2i) -> void:
 	if kind == Constants.TileType.WALL:
 		return
 	if kind == Constants.TileType.ENEMY:
+		var enemy := _occupant(target, "EnemySpawns")
+		if enemy != null and enemy.has_method("kills_on_contact") and bool(enemy.call("kills_on_contact")):
+			_move_to(target)
+			return
 		_bump(target)
 		return
 	_pending_item = _occupant(target, "ItemSpawns") if kind == Constants.TileType.ITEM else null
@@ -46,14 +101,20 @@ func try_step(direction: Vector2i) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_echo() or not event.is_pressed():
 		return
+	if event.is_action("shoot"):
+		get_viewport().set_input_as_handled()
+		try_shoot()
+		return
 	var direction := _event_direction(event)
 	if direction == Vector2i.ZERO:
 		return
 	try_step(direction)
 
 
-func _process(_delta: float) -> void:
-	if _is_moving():
+func _process(delta: float) -> void:
+	if _shot_cooldown > 0.0:
+		_shot_cooldown = maxf(_shot_cooldown - delta, 0.0)
+	if _dead or _is_moving():
 		return
 	if _repeat_direction != Vector2i.ZERO and _direction_pressed(_repeat_direction):
 		try_step(_repeat_direction)
@@ -148,6 +209,7 @@ func _position_for_cell(cell: Vector2i) -> Vector2:
 func _face(direction: Vector2i) -> void:
 	if direction == Vector2i.ZERO:
 		return
+	_facing = direction
 	_sprite.rotation = Vector2(direction).angle() + PI * 0.5
 
 
@@ -202,6 +264,18 @@ func _bind_wasd() -> void:
 	_add_key("ui_down", KEY_S)
 	_add_key("ui_left", KEY_A)
 	_add_key("ui_right", KEY_D)
+
+
+func _bind_shoot() -> void:
+	if not InputMap.has_action("shoot"):
+		InputMap.add_action("shoot")
+	_add_key("shoot", KEY_SPACE)
+	for event in InputMap.action_get_events("shoot"):
+		if event is InputEventMouseButton and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+			return
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	InputMap.action_add_event("shoot", click)
 
 
 func _add_key(action: StringName, keycode: Key) -> void:

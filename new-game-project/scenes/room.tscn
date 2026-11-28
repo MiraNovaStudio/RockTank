@@ -3,6 +3,10 @@
 [ext_resource type="TileSet" path="res://scenes/room_tileset.tres" id="1_36trf"]
 [ext_resource type="Script" path="res://scripts/systems/Room.gd" id="2_room"]
 [ext_resource type="PackedScene" path="res://scenes/player.tscn" id="3_player"]
+[ext_resource type="PackedScene" path="res://scenes/pause_menu.tscn" id="4_pause"]
+[ext_resource type="PackedScene" path="res://scenes/demon.tscn" id="5_demon"]
+[ext_resource type="PackedScene" path="res://scenes/outcome.tscn" id="6_outcome"]
+[ext_resource type="Script" path="res://scripts/systems/ArmorMeter.gd" id="7_armor"]
 
 [node name="Room" type="Node2D" unique_id=1414969771]
 script = ExtResource("2_room")
@@ -15,7 +19,65 @@ tile_set = ExtResource("1_36trf")
 
 [node name="EnemySpawns" type="Node2D" parent="." unique_id=1858814024]
 
+[node name="Demon" parent="EnemySpawns" instance=ExtResource("5_demon")]
+
 [node name="DoorTriggers" type="Node2D" parent="." unique_id=2091847365]
 
 [node name="Player" parent="." instance=ExtResource("3_player")]
 position = Vector2(336, 240)
+
+[node name="PauseMenu" parent="." instance=ExtResource("4_pause")]
+
+[node name="Outcome" parent="." instance=ExtResource("6_outcome")]
+
+[node name="HUD" type="CanvasLayer" parent="."]
+layer = 5
+
+[node name="ScoreLabel" type="Label" parent="HUD"]
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -168.0
+offset_top = -40.0
+offset_right = -12.0
+offset_bottom = -8.0
+grow_horizontal = 0
+grow_vertical = 0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.98, 0.96, 0.9, 1)
+theme_override_colors/font_outline_color = Color(0.08, 0.08, 0.12, 1)
+theme_override_constants/outline_size = 6
+theme_override_font_sizes/font_size = 22
+text = "Score 0"
+horizontal_alignment = 2
+
+[node name="ArmorRow" type="HBoxContainer" parent="HUD"]
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 12.0
+offset_top = -40.0
+offset_right = 280.0
+offset_bottom = -8.0
+grow_vertical = 0
+mouse_filter = 2
+theme_override_constants/separation = 8
+
+[node name="ArmorLabel" type="Label" parent="HUD/ArmorRow"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.98, 0.96, 0.9, 1)
+theme_override_colors/font_outline_color = Color(0.08, 0.08, 0.12, 1)
+theme_override_constants/outline_size = 6
+theme_override_font_sizes/font_size = 22
+text = "Armor"
+vertical_alignment = 1
+
+[node name="ArmorMeter" type="Control" parent="HUD/ArmorRow"]
+custom_minimum_size = Vector2(100, 16)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+script = ExtResource("7_armor")
