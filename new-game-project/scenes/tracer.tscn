@@ -1,0 +1,7 @@
+[gd_scene format=4]
+
+[ext_resource type="Script" path="res://scripts/entities/Tracer.gd" id="1_script"]
+
+[node name="Tracer" type="Node2D"]
+z_index = 4
+script = ExtResource("1_script")

@@ -5,7 +5,10 @@ const BUMP_OUT_DURATION := 0.06
 const BUMP_BACK_DURATION := 0.08
 const SHOT_COOLDOWN := 0.4
 const BARREL_OFFSET := 18.0
+const MACHINE_GUN_DPS := 1.5
+const MACHINE_GUN_INTERVAL := 0.08
 const SHELL_SCENE := preload("res://scenes/shell.tscn")
+const TRACER_SCENE := preload("res://scenes/tracer.tscn")
 
 signal died
 signal armor_changed(current: int, maximum: int)
@@ -22,6 +25,7 @@ var _repeat_direction := Vector2i.ZERO
 var _facing := Vector2i.UP
 var _dead := false
 var _shot_cooldown := 0.0
+var _gun_cooldown := 0.0
 
 @onready var _sprite: Sprite2D = $Sprite2D
 @onready var _ray: RayCast2D = $RayCast2D
@@ -114,6 +118,8 @@ func _unhandled_input(event: InputEvent) -> void:
 func _process(delta: float) -> void:
 	if _shot_cooldown > 0.0:
 		_shot_cooldown = maxf(_shot_cooldown - delta, 0.0)
+	if not _dead and not get_tree().paused:
+		_machine_gun(delta)
 	if _dead or _is_moving():
 		return
 	if _repeat_direction != Vector2i.ZERO and _direction_pressed(_repeat_direction):
@@ -211,6 +217,48 @@ func _face(direction: Vector2i) -> void:
 		return
 	_facing = direction
 	_sprite.rotation = Vector2(direction).angle() + PI * 0.5
+
+
+func _machine_gun(delta: float) -> void:
+	if _facing == Vector2i.ZERO or delta <= 0.0:
+		return
+	var spawns := get_parent().get_node_or_null("EnemySpawns") as Node2D
+	if spawns == null:
+		return
+	var tank_cell := _cell_at(global_position)
+	var front := tank_cell + _facing
+	var firing := false
+	var demons: Array = spawns.get_children()
+	for child in demons:
+		if child.is_queued_for_deletion() or not child.has_method("take_damage"):
+			continue
+		var demon := child as Node2D
+		var demon_cell := _cell_at(demon.global_position)
+		if demon_cell != tank_cell and demon_cell != grid_cell and demon_cell != front:
+			continue
+		firing = true
+		demon.call("take_damage", MACHINE_GUN_DPS * delta)
+	if not firing:
+		_gun_cooldown = 0.0
+		return
+	_gun_cooldown -= delta
+	if _gun_cooldown > 0.0:
+		return
+	_gun_cooldown = MACHINE_GUN_INTERVAL
+	_spawn_tracer()
+
+
+func _spawn_tracer() -> void:
+	var tracer := TRACER_SCENE.instantiate() as Node2D
+	get_parent().add_child(tracer)
+	tracer.global_position = global_position + Vector2(_facing) * BARREL_OFFSET
+	tracer.z_index = 4
+	tracer.call("launch", Vector2(_facing))
+
+
+func _cell_at(world_point: Vector2) -> Vector2i:
+	var tilemap := _tilemap()
+	return tilemap.local_to_map(tilemap.to_local(world_point))
 
 
 func _tilemap() -> TileMapLayer:

@@ -5,15 +5,16 @@ signal defeated
 const MOVE_DURATION := 0.34
 const STEP_PAUSE := 0.2
 const TOUCH_DISTANCE := 20.0
-const HIT_COOLDOWN := 0.5
+const CONTACT_INTERVAL := 1.0
 const MAX_HP := 3
 
 @export var grid_cell := Vector2i(3, 3)
 
-var _hp := MAX_HP
+var _hp := float(MAX_HP)
 var _tween: Tween
 var _next_step_msec := 0
-var _next_hit_msec := 0
+var _contact_time := 0.0
+var _in_contact := false
 
 @onready var _sprite: Sprite2D = $Sprite2D
 @onready var _health_bar: Node2D = $HealthBar
@@ -30,37 +31,69 @@ func kills_on_contact() -> bool:
 	return true
 
 
-func take_damage(amount: int) -> void:
-	if amount <= 0 or _hp <= 0:
+func take_damage(amount: float) -> void:
+	if amount <= 0.0 or _hp <= 0.0:
 		return
-	_hp -= amount
+	_hp = maxf(_hp - amount, 0.0)
 	_show_health()
-	if _hp <= 0:
+	if _hp <= 0.0:
 		defeated.emit()
 		queue_free()
 		return
-	_flash()
+	if amount >= 1.0:
+		_flash()
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if get_tree().paused:
 		return
-	_touch_player()
+	_touch_player(delta)
 	if _is_moving() or Time.get_ticks_msec() < _next_step_msec:
 		return
 	_step_toward_player()
 
 
-func _touch_player() -> void:
+func _touch_player(delta: float) -> void:
 	var player := _player()
 	if player == null or not player.has_method("take_hit") or bool(player.call("is_dead")):
+		_end_contact()
 		return
-	if global_position.distance_to((player as Node2D).global_position) > TOUCH_DISTANCE:
+	if not _is_touching(player):
+		_end_contact()
 		return
-	if Time.get_ticks_msec() < _next_hit_msec:
-		return
-	_next_hit_msec = Time.get_ticks_msec() + int(HIT_COOLDOWN * 1000.0)
-	player.call("take_hit")
+	if not _in_contact:
+		_in_contact = true
+		_contact_time = 0.0
+		player.call("take_hit")
+		if bool(player.call("is_dead")):
+			return
+	_contact_time += delta
+	while _contact_time >= CONTACT_INTERVAL:
+		_contact_time -= CONTACT_INTERVAL
+		player.call("take_hit")
+		if bool(player.call("is_dead")):
+			return
+
+
+func _is_touching(player: Node) -> bool:
+	var body := player as Node2D
+	if global_position.distance_to(body.global_position) <= TOUCH_DISTANCE:
+		return true
+	var demon_cell := _cell_at(global_position)
+	if _cell_at(body.global_position) == demon_cell:
+		return true
+	var committed: Vector2i = player.get("grid_cell")
+	return committed == demon_cell
+
+
+func _end_contact() -> void:
+	_in_contact = false
+	_contact_time = 0.0
+
+
+func _cell_at(world_point: Vector2) -> Vector2i:
+	var tilemap := _tilemap()
+	return tilemap.local_to_map(tilemap.to_local(world_point))
 
 
 func _step_toward_player() -> void:

@@ -66,3 +66,10 @@ custom_minimum_size = Vector2(160, 36)
 layout_mode = 2
 size_flags_horizontal = 3
 text = "Play again"
+
+[node name="ExitButton" type="Button" parent="Center/MenuPanel/Options"]
+focus_mode = 0
+custom_minimum_size = Vector2(160, 36)
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Exit"
