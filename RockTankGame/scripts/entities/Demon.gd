@@ -1,14 +1,20 @@
 extends Node2D
 
-signal defeated
+signal defeated(points: int, at: Vector2)
 
 const MOVE_DURATION := 0.34
 const STEP_PAUSE := 0.2
 const TOUCH_DISTANCE := 20.0
 const CONTACT_INTERVAL := 1.0
 const MAX_HP := 3
+const SUPER_HP := 12
+const NORMAL_SIZE := 32.0
+const SUPER_SIZE := 48.0
 
 @export var grid_cell := Vector2i(3, 3)
+@export var super_demon := false
+
+var score_points := 1
 
 var _hp := float(MAX_HP)
 var _tween: Tween
@@ -22,7 +28,12 @@ var _in_contact := false
 
 func _ready() -> void:
 	_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-	_fit_sprite(32.0)
+	if super_demon:
+		_hp = float(SUPER_HP)
+		score_points = 4
+	var pixels := SUPER_SIZE if super_demon else NORMAL_SIZE
+	_fit_sprite(pixels)
+	_health_bar.position = Vector2(0, -pixels * 0.5 - 8.0)
 	_snap_to_cell()
 	_show_health()
 
@@ -37,7 +48,7 @@ func take_damage(amount: float) -> void:
 	_hp = maxf(_hp - amount, 0.0)
 	_show_health()
 	if _hp <= 0.0:
-		defeated.emit()
+		defeated.emit(score_points, global_position)
 		queue_free()
 		return
 	if amount >= 1.0:
@@ -180,7 +191,7 @@ func _fit_sprite(pixels: float) -> void:
 
 func _show_health() -> void:
 	if _health_bar != null and _health_bar.has_method("show_health"):
-		_health_bar.call("show_health", _hp, MAX_HP)
+		_health_bar.call("show_health", _hp, SUPER_HP if super_demon else MAX_HP)
 
 
 func _flash() -> void:

@@ -1,0 +1,51 @@
+Rock Tank — Development TODO
+
+Core gameplay — Completed
+
+-   [x] Tank movement
+-   [x] Cannon firing
+-   [x] Demon enemies
+-   [x] Directional machine gun combat
+-   [x] Tank armor and enemy health
+-   [x] Enemy spawning
+-   [x] Score system
+-   [x] Game over and restart
+-   [x] Health pack drops
+
+Sprint 1 — Combat polish
+
+-   [x] Machine gun firing animation
+-   [x] Machine gun muzzle flashes and tracers
+-   [ ] Cannon impact effects
+-   [ ] Demon death animation
+-   [ ] Tank damage feedback
+-   [ ] Tank destruction animation
+-   [ ] Health pack pickup effects
+
+Sprint 2 — Sound design
+
+-   [ ] Cannon firing sound
+-   [ ] Machine gun sound
+-   [ ] Demon sounds
+-   [ ] Explosion sounds
+-   [ ] Health pack pickup sound
+-   [ ] Background music
+
+Sprint 3 — Gameplay expansion
+
+-   [ ] Destructible rocks
+-   [ ] Arena obstacles
+-   [ ] Enemy variations
+-   [ ] Progressive difficulty
+-   [ ] Power-ups
+-   [ ] Combat balancing
+
+Future development
+
+-   [ ] Playable warrior
+-   [ ] Playable mage
+-   [ ] Playable helicopter
+-   [ ] Character selection screen
+-   [ ] Multiple arenas
+-   [ ] High scores
+-   [ ] Main menu and settings

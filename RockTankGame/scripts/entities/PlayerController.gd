@@ -5,6 +5,9 @@ const BUMP_OUT_DURATION := 0.06
 const BUMP_BACK_DURATION := 0.08
 const SHOT_COOLDOWN := 0.4
 const BARREL_OFFSET := 18.0
+const BURST_OFFSET := 4.0
+const BURST_RANGE := 8.0
+const FORWARD_RANGE := 32.0
 const MACHINE_GUN_DPS := 1.5
 const MACHINE_GUN_INTERVAL := 0.08
 const SHELL_SCENE := preload("res://scenes/shell.tscn")
@@ -65,11 +68,15 @@ func take_hit() -> void:
 		die()
 
 
-func refill_armor() -> void:
+func refill_armor() -> int:
 	if _dead:
-		return
+		return 0
+	var filled := MAX_ARMOR - armor
+	if filled <= 0:
+		return 0
 	armor = MAX_ARMOR
 	armor_changed.emit(armor, MAX_ARMOR)
+	return filled
 
 
 func try_shoot() -> void:
@@ -227,33 +234,43 @@ func _machine_gun(delta: float) -> void:
 		return
 	var tank_cell := _cell_at(global_position)
 	var front := tank_cell + _facing
-	var firing := false
+	var on_square := false
+	var in_front := false
 	var demons: Array = spawns.get_children()
 	for child in demons:
 		if child.is_queued_for_deletion() or not child.has_method("take_damage"):
 			continue
 		var demon := child as Node2D
 		var demon_cell := _cell_at(demon.global_position)
-		if demon_cell != tank_cell and demon_cell != grid_cell and demon_cell != front:
+		var shares_square := demon_cell == tank_cell or (demon_cell == grid_cell and grid_cell == tank_cell)
+		var ahead := demon_cell == front or (demon_cell == grid_cell and grid_cell != tank_cell)
+		if not shares_square and not ahead:
 			continue
-		firing = true
+		if shares_square:
+			on_square = true
+		if ahead:
+			in_front = true
 		demon.call("take_damage", MACHINE_GUN_DPS * delta)
-	if not firing:
+	if not on_square and not in_front:
 		_gun_cooldown = 0.0
 		return
 	_gun_cooldown -= delta
 	if _gun_cooldown > 0.0:
 		return
 	_gun_cooldown = MACHINE_GUN_INTERVAL
-	_spawn_tracer()
+	if in_front:
+		_spawn_tracer(Vector2(_facing), BARREL_OFFSET, FORWARD_RANGE)
+	if on_square:
+		for side in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
+			_spawn_tracer(Vector2(side), BURST_OFFSET, BURST_RANGE)
 
 
-func _spawn_tracer() -> void:
+func _spawn_tracer(aim: Vector2, offset: float, distance: float) -> void:
 	var tracer := TRACER_SCENE.instantiate() as Node2D
 	get_parent().add_child(tracer)
-	tracer.global_position = global_position + Vector2(_facing) * BARREL_OFFSET
+	tracer.global_position = global_position + aim * offset
 	tracer.z_index = 4
-	tracer.call("launch", Vector2(_facing))
+	tracer.call("launch", aim, distance)
 
 
 func _cell_at(world_point: Vector2) -> Vector2i:

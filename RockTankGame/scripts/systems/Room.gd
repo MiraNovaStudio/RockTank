@@ -2,8 +2,13 @@ extends Node2D
 class_name Room
 
 const DEMON_SCENE := preload("res://scenes/demon.tscn")
+const SUPER_DEMON_SCENE := preload("res://scenes/super_demon.tscn")
 const HEALTH_PACK_SCENE := preload("res://scenes/health_pack.tscn")
 const PACK_INTERVAL := 60.0
+const SUPER_CHANCE := 0.1
+const SCORE_COLOR := Color(0.98, 0.96, 0.9, 1)
+const SUPER_SCORE_COLOR := Color("ff3b3b")
+const ARMOR_GAIN_COLOR := Color("8cf0a4")
 
 @export var room_id: String = "room_0_0"
 @export var exits: Dictionary = {
@@ -52,12 +57,44 @@ func _on_player_died() -> void:
 	_outcome.call("show_death", score)
 
 
-func _on_demon_defeated() -> void:
-	score += 1
+func _on_demon_defeated(points: int, at: Vector2) -> void:
+	score += points
 	_show_score()
+	_fly_label("+%d" % points, at, SUPER_SCORE_COLOR if points >= 4 else SCORE_COLOR, _score_label.get_global_rect().get_center(), 28 if points >= 4 else 22)
 	if finished:
 		return
+	if points == 1 and randf() < SUPER_CHANCE:
+		_spawn_super_demon()
+		return
 	_spawn_demons(randi_range(1, 3))
+
+
+func show_armor_gain(amount: int, world_at: Vector2) -> void:
+	if amount <= 0:
+		return
+	_fly_label("+%d" % amount, world_at, ARMOR_GAIN_COLOR, _armor_meter.get_global_rect().get_center(), 22)
+
+
+func _fly_label(text: String, world_at: Vector2, color: Color, target_center: Vector2, font_size: int) -> void:
+	var label := Label.new()
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	label.text = text
+	label.z_index = 6
+	label.add_theme_font_size_override("font_size", font_size)
+	label.add_theme_color_override("font_color", color)
+	label.add_theme_color_override("font_outline_color", Color(0.08, 0.08, 0.12))
+	label.add_theme_constant_override("outline_size", 6)
+	$HUD.add_child(label)
+	var text_size := label.get_minimum_size()
+	label.size = text_size
+	label.position = world_at - text_size * 0.5
+	var target := target_center - text_size * 0.5
+	var tween := label.create_tween()
+	tween.set_trans(Tween.TRANS_QUAD)
+	tween.set_ease(Tween.EASE_IN)
+	tween.tween_interval(0.12)
+	tween.tween_property(label, "position", target, 0.45)
+	tween.tween_callback(label.queue_free)
 
 
 func _connect_demon(demon: Node) -> void:
@@ -77,6 +114,17 @@ func _spawn_demons(count: int) -> void:
 		$EnemySpawns.add_child(demon)
 		_connect_demon(demon)
 		spawned += 1
+
+
+func _spawn_super_demon() -> void:
+	var open := _open_cells(_blocked_cells())
+	if open.is_empty():
+		return
+	open.shuffle()
+	var demon := SUPER_DEMON_SCENE.instantiate()
+	demon.grid_cell = open[0]
+	$EnemySpawns.add_child(demon)
+	_connect_demon(demon)
 
 
 func _blocked_cells() -> Dictionary:

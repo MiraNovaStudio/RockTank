@@ -12,8 +12,12 @@ func _ready() -> void:
 
 
 func pickup(player: Node) -> void:
+	var filled := 0
 	if player != null and player.has_method("refill_armor"):
-		player.call("refill_armor")
+		filled = int(player.call("refill_armor"))
+	var room := get_parent().get_parent()
+	if filled > 0 and room != null and room.has_method("show_armor_gain"):
+		room.call("show_armor_gain", filled, global_position)
 	queue_free()
 
 
