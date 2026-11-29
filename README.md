@@ -2,7 +2,7 @@
 
 This game is in the prototype phase.
 
-`new-game-project` is the prototype. Development has not started yet on the actual game.
+`RockTankGame` is the prototype. Development has not started yet on the actual game.
 
 ## Build and run the prototype
 
@@ -13,5 +13,5 @@ Open `new-game-project/project.godot` in the editor, then press F5. Godot compil
 From a terminal, with the Godot executable on your PATH:
 
 ```
-godot --path new-game-project
+godot --path RockTankGame
 ```
